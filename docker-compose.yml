@@ -1,0 +1,26 @@
+# Local practice setup: PostgreSQL stands in for Amazon RDS
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: studentdb
+      POSTGRES_USER: dbadmin
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbadmin -d studentdb"]
+      interval: 3s
+      retries: 20
+  api:
+    build: .
+    # Same CPU type as the EC2 t3 instance; the Java 17 Alpine image has no ARM build
+    platform: linux/amd64
+    image: student-management-api:local
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/studentdb
+      DB_USERNAME: dbadmin
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
