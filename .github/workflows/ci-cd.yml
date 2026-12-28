@@ -53,3 +53,16 @@ jobs:
           name: student-management-api
           path: target/*.jar
           if-no-files-found: error
+
+      - name: Build Docker Image
+        run: docker build -t student-management-api:${{ github.sha }} .
+
+      - name: Run Trivy Vulnerability Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: student-management-api:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
