@@ -7,6 +7,10 @@ on:
   pull_request:
     branches: ["main"]
 
+env:
+  AWS_REGION: ap-southeast-2
+  ECR_REPOSITORY: student-management-api
+
 jobs:
   build-and-analyze:
     name: Build, Test and SonarQube Analysis
@@ -37,7 +41,7 @@ jobs:
           restore-keys: ${{ runner.os }}-sonar
 
       - name: Authenticate with SonarQube Cloud
-        uses: SonarSource/sonarqube-auth-action@v1.2
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
         id: auth
 
       - name: Build, Test and Analyze
@@ -46,6 +50,7 @@ jobs:
           org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
           -Dsonar.organization=${{ steps.auth.outputs.organization }}
           -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
+          -Dsonar.qualitygate.wait=true
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
@@ -55,14 +60,37 @@ jobs:
           if-no-files-found: error
 
       - name: Build Docker Image
-        run: docker build -t student-management-api:${{ github.sha }} .
+        run: docker build -t "$ECR_REPOSITORY:${{ github.sha }}" .
 
       - name: Run Trivy Vulnerability Scan
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: student-management-api:${{ github.sha }}
+          image-ref: ${{ env.ECR_REPOSITORY }}:${{ github.sha }}
           format: table
           exit-code: '1'
           ignore-unfixed: true
           vuln-type: 'os,library'
           severity: 'CRITICAL,HIGH'
+
+      # Publish only after every gate has passed, and only from main.
+      # GitHub OIDC gives short-lived credentials, so no AWS keys are stored.
+      - name: Configure AWS Credentials
+        if: github.event_name == 'push'
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        if: github.event_name == 'push'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - name: Push Image to Amazon ECR
+        if: github.event_name == 'push'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/$ECR_REPOSITORY:${{ github.sha }}"
+          docker tag "$ECR_REPOSITORY:${{ github.sha }}" "$IMAGE"
+          docker push "$IMAGE"
