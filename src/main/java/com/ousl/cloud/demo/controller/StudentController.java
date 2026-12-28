@@ -3,7 +3,6 @@ package com.ousl.cloud.demo.controller;
 import com.ousl.cloud.demo.dto.StudentDto;
 import com.ousl.cloud.demo.model.Student;
 import com.ousl.cloud.demo.repository.StudentRepository;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,7 +19,6 @@ public class StudentController {
         this.studentRepository = studentRepository;
     }
 
-    // Convert Entity to DTO
     private StudentDto convertToDto(Student student) {
         return new StudentDto(
                 student.getId(),
@@ -30,7 +28,6 @@ public class StudentController {
         );
     }
 
-    // Get all students
     @GetMapping
     public List<StudentDto> getAllStudents() {
         return studentRepository.findAll()
@@ -39,10 +36,8 @@ public class StudentController {
                 .toList();
     }
 
-    // Get student by ID
     @GetMapping("/{id}")
     public StudentDto getStudentById(@PathVariable Long id) {
-
         Student student = studentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Student not found"));
@@ -50,22 +45,17 @@ public class StudentController {
         return convertToDto(student);
     }
 
-    // Add a new student
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StudentDto addStudent(@RequestBody StudentDto studentDto) {
-
         Student student = new Student();
-        student.setName(studentDto.getName());
-        student.setEmail(studentDto.getEmail());
-        student.setCourse(studentDto.getCourse());
+        student.setName(studentDto.name());
+        student.setEmail(studentDto.email());
+        student.setCourse(studentDto.course());
 
-        Student savedStudent = studentRepository.save(student);
-
-        return convertToDto(savedStudent);
+        return convertToDto(studentRepository.save(student));
     }
 
-    // Update student
     @PutMapping("/{id}")
     public StudentDto updateStudent(
             @PathVariable Long id,
@@ -75,20 +65,16 @@ public class StudentController {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Student not found"));
 
-        student.setName(studentDto.getName());
-        student.setEmail(studentDto.getEmail());
-        student.setCourse(studentDto.getCourse());
+        student.setName(studentDto.name());
+        student.setEmail(studentDto.email());
+        student.setCourse(studentDto.course());
 
-        Student updatedStudent = studentRepository.save(student);
-
-        return convertToDto(updatedStudent);
+        return convertToDto(studentRepository.save(student));
     }
 
-    // Delete student
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteStudent(@PathVariable Long id) {
-
         if (!studentRepository.existsById(id)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "Student not found");
